@@ -87,6 +87,35 @@ const ROTULO_TIPO = {
   sistema: 'Sistema',
 };
 
+/**
+ * Cada aviso tem a sua tag. Só dividem a mesma os avisos que o servidor
+ * marcou como sendo do mesmo lead (dados.tag). O teste do aparelho vem com
+ * id 0 e cai na tag por categoria: um teste pode substituir o outro.
+ */
+function tagDoAviso(dados) {
+  if (dados.tag) return dados.tag;
+  if (dados.id) return `bbr-${dados.id}`;
+  return `bbr-${dados.tipo || 'aviso'}`;
+}
+
+/**
+ * Tira da tela o aviso anterior do mesmo lead.
+ *
+ * O Android já faz isso sozinho pela tag. O iPhone ignora a tag (WebKit,
+ * bug 258922) e deixaria os dois na tela. Falha ou demora aqui nunca pode
+ * impedir o aviso novo: o iOS revoga a permissão de quem recebe push e não
+ * mostra nada. Por isso o prazo curto e o catch vazio.
+ */
+async function fecharAnterior(tag) {
+  const fechar = async () => {
+    const antigos = await self.registration.getNotifications({ tag });
+    // Confere a tag de novo: fechar o aviso de outro lead seria o erro antigo.
+    antigos.filter((n) => n.tag === tag).forEach((n) => n.close());
+  };
+  const prazo = new Promise((pronto) => setTimeout(pronto, 1500));
+  await Promise.race([fechar().catch(() => {}), prazo]);
+}
+
 self.addEventListener('push', (evento) => {
   let dados = {};
   try {
@@ -103,9 +132,11 @@ self.addEventListener('push', (evento) => {
     badge: '/icones/icone-192.png',
     // Vibração curta: chama atenção sem incomodar.
     vibrate: [80, 40, 80],
-    // tag por tipo agrupa avisos da mesma natureza; renotify garante
-    // que uma mensagem nova ainda alerte mesmo reusando a tag.
-    tag: `bbr-${dados.tipo || 'aviso'}`,
+    // A tag decide quem substitui quem na tela: tag igual toma o lugar,
+    // tag diferente fica ao lado. Ela já foi por categoria, e aí um lead
+    // novo apagava o aviso do lead anterior. renotify garante o toque
+    // mesmo quando um aviso toma o lugar de outro.
+    tag: tagDoAviso(dados),
     renotify: true,
     timestamp: dados.criada_em ? Date.parse(dados.criada_em) : Date.now(),
     data: {
@@ -122,7 +153,12 @@ self.addEventListener('push', (evento) => {
     opcoes.body = opcoes.body || ROTULO_TIPO[dados.tipo];
   }
 
-  evento.waitUntil(self.registration.showNotification(titulo, opcoes));
+  evento.waitUntil(
+    (async () => {
+      if (dados.tag) await fecharAnterior(opcoes.tag);
+      await self.registration.showNotification(titulo, opcoes);
+    })()
+  );
 });
 
 /** Tocar na notificação abre o app já na linha do tempo. */

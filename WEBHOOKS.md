@@ -16,6 +16,7 @@ modelo nenhum: **manda o título e o texto prontos**, e ela só entrega.
 | `texto` | completo no histórico do app |
 | `tipo` | vira a etiqueta colorida (opcional) |
 | `setor` | manda só para um time (opcional) |
+| `lead_id` | de qual lead é o aviso (opcional) |
 
 Isso resolve o caso do aviso comprido: o celular mostra o título e o começo da
 mensagem; quem quiser o detalhe abre o app e lê tudo.
@@ -124,6 +125,27 @@ mudam, então o n8n continua funcionando sem nenhum ajuste.
 **Valor ausente ou desconhecido é ignorado** e vale o público do webhook. Isso é
 proposital — nenhuma chamada que já funciona pode passar a falhar, nem a mudar
 de destinatário, por causa deste campo.
+
+---
+
+## Dois avisos do mesmo lead
+
+Cada aviso ocupa o seu lugar na tela do celular, e um lead não apaga o outro.
+Quando o mesmo lead gera um segundo aviso (por exemplo, "novo lead" e depois
+"completou"), mande o mesmo `lead_id` nos dois: o segundo toma o lugar do
+primeiro na tela e toca de novo.
+
+```json
+{
+  "titulo": "Lista: completou as 10",
+  "texto": "...",
+  "tipo": "lista",
+  "lead_id": "id-do-lead-no-banco"
+}
+```
+
+Use o id do banco, nunca telefone nem e-mail. A troca vale só entre avisos do
+mesmo webhook. No histórico do app os dois continuam aparecendo.
 
 ---
 

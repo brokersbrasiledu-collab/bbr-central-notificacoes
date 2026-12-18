@@ -380,6 +380,14 @@ async function dispararGatilho(req, res) {
   const setorDoEvento = resolverSetor(dados.setor ?? dados.setor_id);
   const publico = setorDoEvento ? `setor:${setorDoEvento.id}` : webhook.publico;
 
+  /*
+   * "lead_id" é opcional e diz de qual lead é o aviso. Com ele, o segundo
+   * aviso do mesmo lead toma o lugar do primeiro na tela do celular. O id do
+   * webhook entra junto para um gatilho nunca apagar o aviso de outro.
+   */
+  const leadId = primeiroCampo(dados, ['lead_id']);
+  const tag = leadId ? `lead-${webhook.id}-${leadId.slice(0, 80)}` : null;
+
   const resultado = await publicarNotificacao({
     titulo: titulo.slice(0, LIMITE_TITULO),
     texto: texto.slice(0, LIMITE_TEXTO),
@@ -388,6 +396,7 @@ async function dispararGatilho(req, res) {
     publico,
     webhookId: webhook.id,
     payload: dados,
+    tag,
   });
 
   db.prepare(

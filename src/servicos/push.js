@@ -170,6 +170,9 @@ export async function publicarNotificacao({
   webhookId = null,
   criadaPor = null,
   payload = null,
+  // Avisos com a mesma tag se substituem na tela do celular. Sem ela, cada
+  // aviso fica com o seu lugar. O histórico não muda: guarda todos.
+  tag = null,
 }) {
   const info = db
     .prepare(
@@ -204,6 +207,7 @@ export async function publicarNotificacao({
         origem,
         url: `${config.appUrl}/#/historico`,
         criada_em: new Date().toISOString(),
+        ...(tag ? { tag } : {}),
       });
     } catch (erro) {
       console.error('[push] erro geral no envio:', erro.message);
